@@ -1,5 +1,4 @@
-﻿import os
-import subprocess
+﻿import subprocess
 import sys
 from pathlib import Path
 from rich.console import Console
@@ -9,6 +8,18 @@ from rich.table import Table
 
 console = Console()
 PROJECTS_ROOT = Path.home() / "Projects"
+
+
+def find_ps_entrypoint(project_dir: Path, candidates: list[str], extra_args: list[str] | None = None) -> list[str]:
+    extra_args = extra_args or []
+    for name in candidates:
+        if (project_dir / name).exists():
+            return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f".\\{name}", *extra_args]
+    ps_files = sorted(p.name for p in project_dir.glob("*.ps1") if not p.name.lower().endswith(".tests.ps1"))
+    if ps_files:
+        return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f".\\{ps_files[0]}", *extra_args]
+    return ["powershell", "-NoProfile", "-Command", "Write-Output 'No .ps1 entrypoint found'"]
+
 
 MODULES = {
     "1": {
@@ -23,14 +34,14 @@ MODULES = {
         "stack": "PowerShell + Python + Pydantic + SQLite/TiDB",
         "desc": "Cross-language BMKG earthquake ETL pipeline & quality gate",
         "path": PROJECTS_ROOT / "PyPS-ETL",
-        "cmd": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ".\\Run-Pipeline.ps1"],
+        "cmd": find_ps_entrypoint(PROJECTS_ROOT / "PyPS-ETL", ["Run-Pipeline.ps1", "Invoke-Pipeline.ps1", "Start-ETL.ps1"]),
     },
     "3": {
         "name": "WinDev-Bootstrap",
         "stack": "PowerShell + Winget JSON Manifest (IaC)",
         "desc": "Idempotent developer workstation provisioner (-DryRun)",
         "path": PROJECTS_ROOT / "WinDev-Bootstrap",
-        "cmd": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ".\\Invoke-Bootstrap.ps1", "-DryRun"],
+        "cmd": find_ps_entrypoint(PROJECTS_ROOT / "WinDev-Bootstrap", ["Invoke-Bootstrap.ps1", "Bootstrap.ps1", "Install-DevEnv.ps1"], ["-DryRun"]),
     },
     "4": {
         "name": "APISentinel",
